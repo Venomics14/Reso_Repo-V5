@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reso Repo · Solaris Studios</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="brand/s-mark-red.png">
+<link rel="preconnect" href="https://api.fontshare.com" crossorigin>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="brand/ui.css">
+<style>
+  main.page { padding-bottom: 72px; }
+
+  /* Search, category, sort, then hashtags */
+  .finder { padding: 14px; display: grid; gap: 14px; }
+  .finder-row { display: grid; grid-template-columns: minmax(0, 1fr) 200px 150px; gap: 10px; }
+  .search { position: relative; }
+  .search svg { position: absolute; left: 11px; top: 50%; translate: 0 -50%; width: 15px; height: 15px; color: var(--faint); pointer-events: none; }
+  .search input { padding-left: 34px; }
+  .tags-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .tag-cloud { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--ink-2);
+    font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: border-color .15s var(--ease), background-color .15s var(--ease); }
+  .tag:hover { border-color: var(--border-strong); background: var(--sunken); }
+  .tag[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .tag .n { color: var(--faint); margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .tag[aria-pressed="true"] .n { color: inherit; opacity: .6; }
+
+  .results-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 12px; font-size: 13.5px; color: var(--muted); }
+  /* Every card is the same size at any screen width: a fixed 368px column (three fill the page exactly),
+     narrower only on a phone that can't fit one, and every row as tall as the tallest card. */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, min(100%, 368px)); grid-auto-rows: 1fr; gap: 16px; }
+
+  .res { display: flex; flex-direction: column; gap: 10px; padding: 16px; min-width: 0; transition: border-color .15s var(--ease); }
+  .res:hover { border-color: var(--border-strong); }
+  .res-top { display: flex; gap: 12px; align-items: flex-start; }
+  .mono { width: 36px; height: 36px; flex: none; border-radius: var(--r-sm); background: var(--sunken); display: grid; place-items: center;
+    font-weight: 700; font-size: 15px; color: var(--ink-2); text-transform: uppercase; }
+  .res-id { min-width: 0; flex: 1; }
+  .res-name { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: 15px; text-decoration: none; max-width: 100%; }
+  .res-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .res-name svg { width: 12px; height: 12px; color: var(--faint); flex: none; }
+  .res-name:hover span { text-decoration: underline; text-underline-offset: 3px; }
+  .res-host { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stars { display: flex; gap: 1px; flex: none; padding-top: 3px; }
+  .stars svg { width: 12px; height: 12px; color: var(--border-strong); }
+  .stars svg.on { color: var(--ink); }
+  .res-desc { font-size: 14px; color: var(--ink-2); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .res-tip { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .res-tags { display: flex; flex-wrap: wrap; gap: 4px 10px; max-height: 44px; overflow: hidden; }  /* two lines at most */
+  .res-tags button { border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .res-tags button:hover, .res-tags button.on { color: var(--red-ink); }
+  .res-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .res-foot .cat { color: var(--ink-2); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .res-foot .by { margin-left: auto; white-space: nowrap; }
+  .res-foot .acts { display: flex; margin-right: -6px; }
+  .res-foot .btn-icon { width: 28px; height: 28px; }
+
+  /* Add / edit */
+  dialog { width: min(600px, calc(100vw - 24px)); }
+  .dialog-body { max-height: calc(100dvh - 140px); overflow: auto; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .url-note { font-size: 12.5px; font-weight: 600; }
+  .url-note.dup { color: var(--red-ink); } .url-note.ok { color: var(--green); } .url-note.busy { color: var(--muted); }
+  .url-note .spin { width: 11px; height: 11px; margin-right: 6px; vertical-align: -1px; }
+  /* A field the link just filled in: a short glow so the teammate sees what changed */
+  .filled { animation: filled 1.6s var(--ease); }
+  .rate.filled label:has(input:checked) { animation: filled 1.6s var(--ease); }
+  @keyframes filled { from { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); } }
+  @media (prefers-reduced-motion: reduce) { .filled { animation: none; } }
+  .count-note { display: flex; justify-content: space-between; gap: 8px; }
+  .tag-box { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 40px; padding: 5px 8px; border: 1px solid var(--border-strong);
+    border-radius: var(--r-sm); background: var(--surface); cursor: text; }
+  .tag-box:focus-within { border-color: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
+  .tag-box input { flex: 1; min-width: 120px; border: 0 !important; box-shadow: none !important; padding: 4px 2px; min-height: 0; background: none; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; background: var(--sunken);
+    font-size: 13px; font-weight: 600; }
+  .chip button { width: 20px; height: 20px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+  .chip button:hover { background: var(--border); color: var(--ink); }
+  .chip button svg { width: 12px; height: 12px; }  /* without a size, the browser draws the × at 300×150 */
+  .suggest { display: flex; flex-wrap: wrap; gap: 6px; }
+  .suggest:empty { display: none; }
+  .suggest .tag { height: 26px; font-size: 12.5px; }
+  .rate { display: flex; gap: 6px; }
+  .rate label { position: relative; flex: 1; height: 38px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: var(--r-sm);
+    font-weight: 700; font-size: 14px; color: var(--muted); cursor: pointer; }
+  .rate label:hover { background: var(--sunken); }
+  .rate input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .rate label:has(input:checked) { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .rate label:has(input:focus-visible) { outline: 2px solid var(--red); outline-offset: 2px; }
+  .err:empty { display: none; }
+
+  @media (max-width: 760px) {
+    .finder-row { grid-template-columns: 1fr 1fr; }
+    .finder-row .search { grid-column: 1 / -1; }
+  }
+  @media (max-width: 640px) {
+    .page-head .btn { width: 100%; }
+    .two { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"/><path d="M9 7h8v8"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="page">
+    <span class="tb-brand"><img src="brand/s-mark-white.png" alt=""><span>Solaris Studios</span></span>
+  </div>
+</header>
+
+<main class="page">
+  <div class="page-head">
+    <div>
+      <h1>Resources</h1>
+      <p>Tools, type, assets and inspiration, found, rated and tagged. Search by name or hashtag.</p>
+    </div>
+    <button class="btn btn-primary" id="add"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add resource</button>
+  </div>
+
+  <section class="card finder" aria-label="Find a resource">
+    <div class="finder-row">
+      <label class="search"><span class="sr-only">Search resources</span>
+        <svg aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="search" id="q" placeholder="Search by name, tool, description or #tag" autocomplete="off"></label>
+      <label><span class="sr-only">Category</span><select id="cat"></select></label>
+      <label><span class="sr-only">Sort</span><select id="sort">
+        <option value="newest">Newest first</option><option value="rating">Top rated</option><option value="az">A to Z</option>
+      </select></label>
+    </div>
+    <div>
+      <div class="tags-head"><span>Hashtags</span><button class="btn-link" id="clear-tags" hidden>Clear</button></div>
+      <div class="tag-cloud" id="tags" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <div class="results-head"><span id="count" role="status">Loading…</span></div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <form id="dlg-form" method="dialog" novalidate>
+    <div class="dialog-body">
+      <h2 id="dlg-title">Add a resource</h2>
+      <label class="field"><span>Link</span><input type="url" id="f-url" inputmode="url" placeholder="Paste a link and the rest fills itself in" autocomplete="off">
+        <span class="url-note" id="url-note" role="status"></span></label>
+      <label class="field"><span>Name</span><input type="text" id="f-name" maxlength="80" placeholder="e.g. Figma, Midjourney, Google Fonts" autocomplete="off"></label>
+      <div class="two">
+        <label class="field"><span>Category</span><select id="f-cat"></select></label>
+        <label class="field"><span>Sub-category <small>(optional)</small></span><input type="text" id="f-sub" maxlength="60" placeholder="e.g. Image generation, UI kits"></label>
+      </div>
+      <label class="field"><span>Description</span>
+        <textarea id="f-desc" rows="3" maxlength="500" placeholder="What is it, and why is it useful? One or two sentences."></textarea>
+        <small class="count-note"><span>Help someone decide in ten seconds.</span><span id="desc-count">0 / 500</span></small></label>
+      <div class="field">
+        <span class="field-label" id="tags-label">Hashtags <small>(3 to 5)</small></span>
+        <div class="tag-box" id="tag-box"><input type="text" id="f-tag" maxlength="30" placeholder="Type a tag, press Enter" aria-labelledby="tags-label" autocomplete="off"></div>
+        <div class="suggest" id="suggest" aria-label="Tags already in use"></div>
+        <small class="hint" id="tags-full" role="status"></small>
+      </div>
+      <div class="field">
+        <span class="field-label" id="rate-label">How useful is it?</span>
+        <div class="rate" role="radiogroup" aria-labelledby="rate-label">
+          <label><input type="radio" name="rating" value="1">1</label><label><input type="radio" name="rating" value="2">2</label>
+          <label><input type="radio" name="rating" value="3">3</label><label><input type="radio" name="rating" value="4">4</label>
+          <label><input type="radio" name="rating" value="5">5</label>
+        </div>
+        <small class="hint" id="rate-why" role="status"></small>
+      </div>
+      <label class="field"><span>Tips <small>(optional)</small></span><textarea id="f-notes" rows="2" maxlength="400" placeholder="Caveats, pricing, how to use it"></textarea></label>
+      <p class="notice bad err" id="dlg-err" role="alert"></p>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" type="button" id="dlg-cancel">Cancel</button>
+      <button class="btn btn-primary" type="submit" id="dlg-save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/resources.js"></script>
+</body>
+</html>
