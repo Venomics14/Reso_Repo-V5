@@ -21,7 +21,7 @@ export const SKILLS = [
   {tag: "UI Design", words: ["ui design", "user interface", "ui kit", "design system", "component", "app design", "dashboard design"], cat: "Design", sub: "UI design", use: 5},
   {tag: "Wireframes", words: ["wireframe", "wireframing", "low fidelity", "lo fi", "sketch layout", "ascii"], cat: "Design", sub: "Wireframing", use: 4},
   {tag: "Prototyping", words: ["prototype", "prototyping", "user flow", "clickable", "interactive prototype"], cat: "Design", sub: "Prototyping", use: 4},
-  {tag: "Web Design", words: ["website builder", "landing page", "web design", "no code", "nocode", "webflow", "framer", "build website", "site builder", "responsive"], cat: "Design", sub: "Web design", use: 5},
+  {tag: "Web Design", words: ["website builder", "landing page", "web design", "no code", "nocode", "webflow", "framer", "build a website", "create a website", "make a website", "free website", "site builder", "responsive"], cat: "Design", sub: "Web design", use: 5},
   {tag: "Ecommerce", words: ["ecommerce", "e commerce", "online store", "shopify", "storefront", "checkout", "product page"], cat: "Design", sub: "Ecommerce", use: 4},
   {tag: "Motion Design", words: ["animation", "animate", "motion", "lottie", "transition", "keyframe", "motion graphic"], cat: "Design", sub: "Motion", use: 4},
   {tag: "WebGL", words: ["webgl", "shader", "three js", "threejs", "interactive effect", "3d web"], cat: "Design", sub: "WebGL / Motion", use: 4},
@@ -40,7 +40,9 @@ export const SKILLS = [
   {tag: "Background Removal", words: ["remove background", "background remover", "background removal", "cut out", "cutout"], cat: "AI Tools", sub: "Background removal", use: 3},
   {tag: "AI Video", words: ["ai video", "text to video", "video generation", "generate video", "ai avatar"], cat: "AI Tools", sub: "Video generation", use: 3},
   {tag: "AI Writing", words: ["ai writer", "ai writing", "copy generator", "content generator", "ai copy"], cat: "AI Tools", sub: "Writing", use: 2},
-  {tag: "AI Tool", words: ["artificial intelligence", "ai powered", "powered by ai", "generative ai", "machine learning", "gpt", "llm", "ai model", "ai tool", "creative ai"], cat: "AI Tools", sub: "AI models", use: 3, weak: true},
+  {tag: "AI Tool", words: ["artificial intelligence", "ai powered", "powered by ai", "generative ai", "machine learning", "gpt", "llm", "ai model", "ai tool", "creative ai", "ai research", "ai assistant", "ai agent", "ai platform", "chatgpt", "gemini"], cat: "AI Tools", sub: "AI models", use: 3, weak: true},
+  // A site that calls itself a design tool, whatever kind
+  {tag: "Design Tools", words: ["design tool", "designer", "design", "graphic design", "product design"], cat: "Design", sub: "Design tools", use: 4, weak: true},
   // Content
   {tag: "Video Editing", words: ["video editor", "edit video", "video editing", "caption", "subtitle", "reel"], cat: "Productivity", sub: "Video editing", use: 4},
   {tag: "Social Media", words: ["social media", "instagram", "linkedin", "tiktok", "youtube short", "content calendar", "schedule post", "carousel"], cat: "Productivity", sub: "Social media", use: 4},
@@ -52,7 +54,8 @@ export const SKILLS = [
   {tag: "Market Research", words: ["market research", "competitor", "audience insight", "survey", "persona", "user research"], cat: "Strategy & Research", sub: "Research", use: 3},
   {tag: "Trends", words: ["trend", "trending", "trend report", "forecast"], cat: "Strategy & Research", sub: "Trends", use: 3, weak: true},
   // Inspiration
-  {tag: "Web Inspiration", words: ["inspiration", "showcase", "gallery", "curated", "award", "best website", "site of the day", "hall of fame"], cat: "Inspiration", sub: "Website inspo", use: 4},
+  {tag: "Web Inspiration", words: ["inspiration", "showcase", "showcasing", "creative work", "creative network", "gallery", "curated", "award", "best website", "site of the day", "hall of fame"], cat: "Inspiration", sub: "Website inspo", use: 4},
+  {tag: "Studios", words: ["creative studio", "design studio", "branding studio", "creative agency", "design agency", "branding agency", "digital agency"], cat: "Inspiration", sub: "Studios", use: 3},
   {tag: "Moodboards", words: ["moodboard", "mood board", "visual research", "collect image", "save image", "visual bookmark", "curate", "connecting idea", "collect and connect"], cat: "Inspiration", sub: "Moodboards", use: 4},
   // Ways of working
   {tag: "Collaboration", words: ["collaborat", "whiteboard", "feedback", "comment", "multiplayer", "team workspace"], cat: "Productivity", sub: "Collaboration", use: 3, weak: true},
@@ -74,13 +77,12 @@ const BONUSES = [
   {words: ["figma plugin", "figma", "adobe", "photoshop", "illustrator", "after effects", "premiere", "canva"], add: 0.25, say: "fits our design tools"},
 ];
 
-const STOP = new Set(["and", "the", "of", "for", "a", "an", "to", "in", "on", "with", "by"]);
 const single = w => w.length > 3 && /[^s]s$/.test(w) && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w;
 export const words = s => String(s || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean).map(single);
 
 // Times a phrase appears as whole words; a phrase ending in a word stem ("collaborat") matches its endings too.
 function count(phrase, list) {
-  const p = words(phrase).filter(w => !STOP.has(w));
+  const p = words(phrase);  // every word counts: "how to" isn't just "how"
   if (!p.length) return 0;
   const stem = phrase.trim().length > 6 && !/[aeiouy]$/.test(phrase.trim()) && !phrase.includes(" ") && p.length === 1;
   let n = 0;

@@ -1,9 +1,9 @@
 // Reso Repo V5: the Resources page from the Solaris hub, on its own. No sign-in and no emails: the list is the hub's
 // resources (data/resources.json) plus whatever is in the Reso Repo Google Sheet, and new resources are added to
 // that sheet through its Apps Script (google-apps-script.js in Reso_Repo-V4), the same way V4 adds them.
-import {day, h, host, icon, normalizeUrl, safeHref, toast} from "./ui.js";
-import {judge} from "./autofill.js";
-import {readViaReader} from "./reader.js";
+import {day, h, host, icon, normalizeUrl, safeHref, toast} from "./ui.js?v=2";
+import {judge} from "./autofill.js?v=2";
+import {nameFromHost, readViaReader} from "./reader.js?v=2";
 
 export const CATEGORIES = ["AI Tools", "Design", "Typography", "Assets", "Productivity", "Strategy & Research", "Inspiration", "Techniques", "Other"];
 // The Reso Repo Google Sheet's Apps Script web app: lists the sheet (getResources), checks a link (checkUrl), adds a row (POST).
@@ -142,6 +142,7 @@ $("clear-tags").addEventListener("click", () => { activeTags.clear(); render(); 
 // ── Add ──
 const dlg = $("dlg");
 let tags = [];
+let found = [];  // hashtags the link suggested, offered first when they couldn't be filled in
 
 function drawTags() {
   const input = $("f-tag");
@@ -161,7 +162,9 @@ function drawSuggestions() {
   const input = $("f-tag");
   const typed = tagKey(input.value);
   const have = new Set(tags.map(tagKey));
-  const suggestions = tagCounts().filter(([k]) => !have.has(k) && (!typed || k.includes(typed))).slice(0, 12);
+  const mine = found.map(t => [tagKey(t), {label: t}]);  // what the link suggested comes first
+  const suggestions = [...mine, ...tagCounts().filter(([k]) => !mine.some(([m]) => m === k))]
+    .filter(([k]) => !have.has(k) && (!typed || k.includes(typed))).slice(0, 12);
   $("suggest").replaceChildren(...(tags.length >= 5 ? [] : suggestions.map(([k, {label}]) =>
     h("button", {type: "button", class: "tag", onclick: () => addTag(label)}, `#${label}`))));
   $("tags-full").textContent = tags.length >= 5 ? "That's 5 hashtags, the most a resource can have. Remove one to add another." : "";
@@ -209,6 +212,7 @@ $("f-url").addEventListener("input", () => { checkUrl(); fillSoon(); });
 // autofill.js (no AI) works out the hashtags, category, sub-category and a suggested rating. Only empty fields are
 // filled, so nothing typed by hand is ever replaced; the rating is a suggestion to confirm.
 let filledFrom = "", fillTimer = 0, fillRun = 0;
+let auto = {};  // what the last link filled in, so a different link can replace it
 const touched = new Set();  // fields changed by hand since the dialog opened
 for (const id of ["f-name", "f-cat", "f-sub", "f-desc"]) $(id).addEventListener("input", () => touched.add(id));
 $("f-cat").addEventListener("change", () => touched.add("f-cat"));
@@ -218,18 +222,31 @@ function fillSoon() {
   clearTimeout(fillTimer);
   fillTimer = setTimeout(fillFromLink, 600);  // once they stop typing; a paste fills almost at once
 }
-$("f-url").addEventListener("paste", () => { clearTimeout(fillTimer); fillTimer = setTimeout(fillFromLink, 50); });
+$("f-url").addEventListener("paste", () => { filledFrom = ""; clearTimeout(fillTimer); fillTimer = setTimeout(fillFromLink, 50); });
 $("f-url").addEventListener("blur", () => { clearTimeout(fillTimer); fillFromLink(); });
 
 const glow = el => { el.classList.remove("filled"); void el.offsetWidth; el.classList.add("filled"); };
 // The spelling a tag already has when it's in use ("ui ux" → "Ui / UX").
 const teamSpelling = t => { const k = tagKey(t).replace(/[^a-z0-9]/g, ""); return tagCounts().find(([key]) => key.replace(/[^a-z0-9]/g, "") === k)?.[1].label || t; };
 
+// Takes back what the last link filled in, leaving anything changed by hand since.
+function clearAuto() {
+  for (const id of ["f-name", "f-sub", "f-desc"]) if (auto[id] && !touched.has(id) && $(id).value === auto[id]) $(id).value = "";
+  if (auto.cat && !touched.has("f-cat")) $("f-cat").value = $("cat").value || "Design";
+  if (auto.tags && auto.tags === tags.join("|")) tags = [];
+  const rated = dlg.querySelector("input[name=rating]:checked");
+  if (auto.rating && rated && !touched.has("rating")) { rated.checked = false; $("rate-why").textContent = ""; }
+  auto = {};
+  found = [];
+  drawTags();
+}
+
 async function fillFromLink() {
   if (!dlg.open || !checkUrl()) return;
   const url = normalizeUrl($("f-url").value);
   if (urlKey(url) === filledFrom) return;
   filledFrom = urlKey(url);
+  clearAuto();
   const run = ++fillRun;
   const note = $("url-note");
   note.className = "url-note busy";
@@ -243,17 +260,19 @@ async function fillFromLink() {
   const put = (id, value, label) => {
     const el = $(id);
     if (!value || touched.has(id) || el.value.trim()) return;
-    el.value = value; glow(el); done.push(label);
+    el.value = value; auto[id] = value; glow(el); done.push(label);
   };
   const setCat = cat => {
     if (!cat || touched.has("f-cat") || $("f-cat").value === cat) return;
-    $("f-cat").value = cat; glow($("f-cat")); done.push("category");
+    $("f-cat").value = cat; auto.cat = cat; glow($("f-cat")); done.push("category");
   };
-  const setTags = found => {
+  const setTags = list => {
+    found = list.map(teamSpelling).filter((t, i, a) => a.findIndex(x => tagKey(x) === tagKey(t)) === i).slice(0, 5);
     // Not while a hashtag is being typed: five found ones would fill the box and hide the field mid-word.
-    if (tags.length || !found.length || $("f-tag").value.trim() || document.activeElement === $("f-tag")) return;
-    tags = found.map(teamSpelling).filter((t, i, a) => a.findIndex(x => tagKey(x) === tagKey(t)) === i).slice(0, 5);
-    drawTags(); done.push(`${tags.length} hashtag${tags.length === 1 ? "" : "s"}`);
+    // They're offered under the box instead.
+    if (tags.length || !found.length || $("f-tag").value.trim() || document.activeElement === $("f-tag")) return drawSuggestions();
+    tags = [...found];
+    drawTags(); auto.tags = tags.join("|"); done.push(`${tags.length} hashtag${tags.length === 1 ? "" : "s"}`);
   };
   if (!info.unreadable) {
     const verdict = judge(info);
@@ -266,19 +285,31 @@ async function fillFromLink() {
     setTags(verdict.tags);
     if (verdict.rating && !touched.has("rating") && !dlg.querySelector("input[name=rating]:checked")) {
       dlg.querySelector(`input[name=rating][value="${verdict.rating}"]`).checked = true;
+      auto.rating = true;
       glow(dlg.querySelector(".rate"));
       $("rate-why").textContent = `Suggested ${verdict.rating}/5. ${verdict.reason} Change it if you disagree.`;
       done.push("a suggested rating");
     }
+  } else {
+    put("f-name", nameFromHost(url), "name");  // the address still gives a name to start from
   }
   $("desc-count").textContent = `${$("f-desc").value.length} / 500`;
 
+  if (info.unreadable) {
+    note.className = "url-note busy";
+    note.replaceChildren(`New to Resources. Couldn't read this site: ${info.unreadable.replace(/\.$/, "")}. Fill it in yourself, or `,
+      h("button", {type: "button", class: "btn-link", onclick: () => { filledFrom = ""; fillFromLink(); }}, "try again"), ".");
+    return;
+  }
+  // What's left to do, so the form never says it's ready when it isn't.
+  const short = 3 - tags.length;
+  const todo = [
+    !$("f-desc").value.trim() && "The site doesn't describe itself, so add a description.",
+    short > 0 && (found.some(t => !tags.includes(t)) ? "The hashtags it found are under the box: pick the ones that fit."
+      : `Add ${tags.length ? `${short} more` : "3"} hashtag${short === 1 ? "" : "s"}.`),
+  ].filter(Boolean);
   note.className = `url-note ${done.length ? "ok" : "busy"}`;
-  note.textContent = done.length
-    ? `New to Resources. Filled in the ${list(done)} from the page. Check them before saving.`
-    : info.unreadable
-      ? `New to Resources. Couldn't read this site (${info.unreadable.replace(/\.$/, "")}), so fill it in yourself.`
-      : "New to Resources. The site doesn't describe itself, so fill it in yourself.";
+  note.textContent = `New to Resources. ${done.length ? `Filled in the ${list(done)}. ` : ""}${todo.join(" ") || "Check them before saving."}`;
 }
 const list = a => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`;
 
@@ -286,6 +317,8 @@ function openDialog() {
   $("dlg-form").reset();
   touched.clear();
   filledFrom = "";
+  auto = {};
+  found = [];
   fillRun++;
   for (const el of dlg.querySelectorAll(".filled")) el.classList.remove("filled");
   $("rate-why").textContent = "";

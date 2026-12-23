@@ -31,9 +31,12 @@ editing or deleting: change or remove a row in the Google Sheet itself.
 | `index.html` | The page |
 | `js/resources.js` | Browsing, the hashtag bar, and the Add form |
 | `js/autofill.js` | Works out the category, hashtags and rating from what a site says about itself (no AI) |
-| `js/reader.js` | Reads a site through [Jina Reader](https://r.jina.ai), a free page reader that needs no key |
+| `js/reader.js` | Reads a site's own title, description and text through [Jina Reader](https://r.jina.ai), a free page reader that needs no key. Well-known sites that refuse readers are looked up in [Wikidata](https://www.wikidata.org) instead |
 | `js/ui.js` | Small shared helpers |
 | `brand/` | The Solaris Studios stylesheet and S marks |
 | `data/resources.json` | The saved resources |
 
 It's a static site: GitHub Pages serves it as it is, with no build step.
+
+After changing a file in `js/`, raise the `?v=` number in `index.html` and at the top of `js/resources.js`, so browsers
+load the new files together instead of mixing them with saved copies.
